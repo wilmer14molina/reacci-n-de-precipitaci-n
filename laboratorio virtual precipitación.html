@@ -1,0 +1,296 @@
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Doble Descomposición</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .beaker {
+            position: relative;
+            width: 150px;
+            height: 180px;
+            border: 4px solid #94a3b8;
+            border-top: none;
+            border-bottom-left-radius: 15px;
+            border-bottom-right-radius: 15px;
+            background: rgba(255, 255, 255, 0.5);
+            overflow: hidden;
+        }
+        .liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            transition: height 0.5s ease, background-color 0.5s ease;
+        }
+        .precipitate {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: #f8fafc;
+            transition: height 0.8s ease;
+            border-top: 1px solid #e2e8f0;
+        }
+        .calculation-card {
+            border-left: 4px solid #6366f1;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+    <nav class="bg-indigo-900 text-white p-4 shadow-xl">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-microscope text-indigo-300 text-2xl"></i>
+                <h1 class="text-xl font-bold tracking-tight">LabVirtual <span class="font-light text-indigo-200">Estequiometría</span></h1>
+            </div>
+            <div class="hidden md:block text-sm font-medium text-indigo-100 italic">
+                Reacción: CaCl₂ + Na₂CO₃ → CaCO₃↓ + 2NaCl
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8 max-w-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Controles de la Simulación -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold mb-4 flex items-center text-slate-800">
+                        <i class="fas fa-sliders-h mr-2 text-indigo-600"></i> Parámetros de Mezcla
+                    </h2>
+                    
+                    <div class="space-y-3 mb-6">
+                        <div class="p-3 bg-indigo-50 rounded-xl border border-indigo-100">
+                            <p class="text-[10px] font-bold text-indigo-400 uppercase mb-1">Reactivo A (Fijo)</p>
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-slate-700">5.0 mL de CaCl₂</span>
+                                <span class="text-xs bg-indigo-200 text-indigo-800 px-2 py-0.5 rounded">0.3 M</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-purple-50 rounded-xl border border-purple-100">
+                            <p class="text-[10px] font-bold text-purple-400 uppercase mb-1">Reactivo B (Variable)</p>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="font-bold text-slate-700">Na₂CO₃</span>
+                                <span class="text-xs bg-purple-200 text-purple-800 px-2 py-0.5 rounded">0.3 M</span>
+                            </div>
+                            <input type="range" id="volRange" min="2" max="5" step="0.1" value="2" 
+                                class="w-full h-2 bg-purple-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-2 font-bold">
+                                <span>2.0 mL</span>
+                                <span id="volValue" class="text-purple-700 text-sm">2.0 mL</span>
+                                <span>5.0 mL</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="limitanteBadge" class="p-4 rounded-xl text-center font-bold text-xs uppercase tracking-widest border transition-all duration-300 shadow-sm">
+                        <!-- JS inyecta el limitante -->
+                    </div>
+                </div>
+
+                <!-- Desglose de Cálculos -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">
+                        <i class="fas fa-calculator mr-2"></i> Desglose de Cálculos
+                    </h2>
+                    
+                    <div class="space-y-3 font-mono text-xs">
+                        <div class="calculation-card bg-slate-50 p-3 rounded-r-lg">
+                            <p class="text-slate-500 mb-1">1. Moles de CaCl₂:</p>
+                            <p class="font-bold text-slate-800">n = 0.005L × 0.3M = <span id="calcMolesA">0.00150</span> mol</p>
+                        </div>
+                        <div class="calculation-card bg-slate-50 p-3 rounded-r-lg border-l-purple-500">
+                            <p class="text-slate-500 mb-1">2. Moles de Na₂CO₃:</p>
+                            <p class="font-bold text-slate-800">n = <span id="calcVolB">0.002</span>L × 0.3M = <span id="calcMolesB">0.00060</span> mol</p>
+                        </div>
+                        <div class="calculation-card bg-indigo-50 p-3 rounded-r-lg border-l-emerald-500">
+                            <p class="text-slate-500 mb-1">3. Moles CaCO₃ (Relación 1:1):</p>
+                            <p class="font-bold text-emerald-700">n(producidos) = <span id="calcMolesProd">0.00060</span> mol</p>
+                        </div>
+                        <div class="calculation-card bg-slate-800 p-3 rounded-r-lg border-l-yellow-400 text-white">
+                            <p class="text-slate-400 mb-1">4. Masa Obtenida:</p>
+                            <p class="font-bold text-yellow-400 italic">m = n × 100.09 g/mol</p>
+                            <p class="text-lg font-bold mt-1">= <span id="calcMassFinal">0.060</span> g</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualización y Gráfica -->
+            <div class="lg:col-span-8 space-y-6">
+                <!-- Beaker Visualization -->
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-center justify-around space-y-8 md:space-y-0">
+                    <div class="text-center">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-6 tracking-widest">Simulación Visual</p>
+                        <div class="beaker mx-auto shadow-inner">
+                            <div id="liquidLevel" class="liquid bg-blue-100/40" style="height: 40%;"></div>
+                            <div id="precipitateLevel" class="precipitate shadow-[0_-5px_10px_rgba(255,255,255,0.8)]" style="height: 5%;"></div>
+                        </div>
+                        <div class="mt-4 inline-flex items-center space-x-2 text-slate-400">
+                            <i class="fas fa-vial text-xs"></i>
+                            <span class="text-[10px] font-bold uppercase tracking-tighter italic">Vaso de 50 mL</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4">
+                        <div class="p-5 bg-gradient-to-br from-indigo-600 to-indigo-800 rounded-2xl text-white shadow-lg w-56">
+                            <p class="text-[10px] opacity-70 font-bold uppercase mb-1">Masa de CaCO₃</p>
+                            <div class="flex items-baseline space-x-1">
+                                <span id="massDisplay" class="text-3xl font-mono font-bold tracking-tighter text-white">0.000</span>
+                                <span class="text-lg font-light opacity-80">g</span>
+                            </div>
+                        </div>
+                        <div class="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm w-56">
+                            <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Moles Producidos</p>
+                            <p id="molesDisplay" class="text-2xl font-mono font-bold text-slate-700 tracking-tighter">0.0000</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-widest">Curva de Precipitación</h3>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded font-bold">CACO₃ VS VOLUMEN</span>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="yieldChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const volRange = document.getElementById('volRange');
+        const volValue = document.getElementById('volValue');
+        const massDisplay = document.getElementById('massDisplay');
+        const molesDisplay = document.getElementById('molesDisplay');
+        const limitanteBadge = document.getElementById('limitanteBadge');
+        const precipitateLevel = document.getElementById('precipitateLevel');
+        const liquidLevel = document.getElementById('liquidLevel');
+
+        // IDs para el desglose
+        const calcVolB = document.getElementById('calcVolB');
+        const calcMolesB = document.getElementById('calcMolesB');
+        const calcMolesProd = document.getElementById('calcMolesProd');
+        const calcMassFinal = document.getElementById('calcMassFinal');
+
+        // Constantes
+        const VOL_CACL2 = 0.005; // 5 mL en L
+        const MOLARITY = 0.3;
+        const MW_CACO3 = 100.09;
+        const MOLES_CACL2 = VOL_CACL2 * MOLARITY; // 0.0015 moles
+
+        let chart;
+
+        function initChart() {
+            const ctx = document.getElementById('yieldChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [2, 2.5, 3, 3.5, 4, 4.5, 5],
+                    datasets: [{
+                        label: 'Masa Teórica CaCO₃ (g)',
+                        data: [],
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#4f46e5',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            title: { display: true, text: 'Gramos (g)', font: { size: 10, weight: 'bold' } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: { 
+                            title: { display: true, text: 'Volumen Na₂CO₃ (mL)', font: { size: 10, weight: 'bold' } },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+            updateChartData();
+        }
+
+        function updateChartData() {
+            const data = [2, 2.5, 3, 3.5, 4, 4.5, 5].map(v => {
+                const n_na2co3 = (v / 1000) * MOLARITY;
+                const limitante_moles = Math.min(MOLES_CACL2, n_na2co3);
+                return limitante_moles * MW_CACO3;
+            });
+            chart.data.datasets[0].data = data;
+            chart.update();
+        }
+
+        function calculate() {
+            const vol_na2co3_ml = parseFloat(volRange.value);
+            const vol_na2co3_l = vol_na2co3_ml / 1000;
+            const moles_na2co3 = vol_na2co3_l * MOLARITY;
+
+            volValue.innerText = vol_na2co3_ml.toFixed(1) + " mL";
+
+            // Reactivo Limitante
+            let limitante;
+            let moles_producto;
+
+            if (moles_na2co3 < MOLES_CACL2) {
+                limitante = "Na₂CO₃ (Limitante)";
+                moles_producto = moles_na2co3;
+                limitanteBadge.className = "p-4 rounded-xl text-center font-bold text-xs uppercase tracking-widest border border-purple-200 bg-purple-50 text-purple-700 shadow-sm";
+            } else if (moles_na2co3 > MOLES_CACL2) {
+                limitante = "CaCl₂ (Limitante)";
+                moles_producto = MOLES_CACL2;
+                limitanteBadge.className = "p-4 rounded-xl text-center font-bold text-xs uppercase tracking-widest border border-indigo-200 bg-indigo-50 text-indigo-700 shadow-sm";
+            } else {
+                limitante = "Punto Estequiométrico";
+                moles_producto = MOLES_CACL2;
+                limitanteBadge.className = "p-4 rounded-xl text-center font-bold text-xs uppercase tracking-widest border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm";
+            }
+
+            limitanteBadge.innerText = limitante;
+
+            // Cálculos finales
+            const theoretical_mass = moles_producto * MW_CACO3;
+            
+            // Actualizar Desglose
+            calcVolB.innerText = vol_na2co3_l.toFixed(3);
+            calcMolesB.innerText = moles_na2co3.toFixed(5);
+            calcMolesProd.innerText = moles_producto.toFixed(5);
+            calcMassFinal.innerText = theoretical_mass.toFixed(4);
+
+            // Displays principales
+            massDisplay.innerText = theoretical_mass.toFixed(3);
+            molesDisplay.innerText = moles_producto.toFixed(4);
+
+            // Ajuste visual del vaso
+            const totalVol = 5 + vol_na2co3_ml;
+            liquidLevel.style.height = (totalVol * 8) + "%";
+            // Escala visual del precipitado (ajustada para que sea visible pero proporcional)
+            precipitateLevel.style.height = (theoretical_mass * 120) + "%";
+        }
+
+        volRange.addEventListener('input', calculate);
+        window.onload = () => {
+            initChart();
+            calculate();
+        };
+    </script>
+</body>
+</html>
